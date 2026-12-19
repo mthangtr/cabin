@@ -1,3 +1,4 @@
+from audio_fit import fit
 import base64, hashlib, json, re, subprocess, tempfile, time
 from pathlib import Path
 from typing import Literal
@@ -70,9 +71,10 @@ def speech(background: BackgroundTasks,vid:str,index:int,voice:Literal['mai_anh'
         raise HTTPException(404)
     row=rows[index]
     path=cache/(hashlib.sha256(('v3'+voice+key(row)).encode()).hexdigest()+'.wav')
+    fitted=cache/('fit1-'+path.name)
     background.add_task(warm,rows,index+1)
-    if path.exists():
-        return base64.b64encode(path.read_bytes()).decode()
+    if fitted.exists():
+        return base64.b64encode(fitted.read_bytes()).decode()
     t=time.monotonic()
     vi=translate(rows,index)
     with speech_lock:
@@ -88,4 +90,8 @@ def speech(background: BackgroundTasks,vid:str,index:int,voice:Literal['mai_anh'
                     tmp.write(Path(d+'/out.wav').read_bytes())
                 Path(tmp.name).replace(path)
             print(round(time.monotonic()-t,2),vi,flush=True)
-        return base64.b64encode(path.read_bytes()).decode()
+    data=fit(path,row['end']-row['start'])
+    with tempfile.NamedTemporaryFile(dir=cache,delete=False) as tmp:
+        tmp.write(data)
+    Path(tmp.name).replace(fitted)
+    return base64.b64encode(data).decode()
