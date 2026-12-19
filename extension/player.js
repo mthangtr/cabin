@@ -1,15 +1,28 @@
+const menuCSS=`button,select{font:inherit;color:inherit;cursor:pointer;border:0;background:transparent}
+#entry{display:grid;place-items:center;width:100%;height:100%;color:#fff;position:relative;padding:0}
+#entry svg{width:24px;height:24px;filter:drop-shadow(0 1px 2px #0005)}
+#entry.on:after{content:"";position:absolute;top:calc(50% + 11px);width:20px;height:3px;background:#f03;border-radius:2px}
+#entry.loading svg{animation:pulse 1s infinite alternate}
+@keyframes pulse{to{opacity:.45}}
+section{position:fixed;inset:auto;margin:0;border:0;max-height:70vh;overflow:auto;text-align:left;font:500 14px Roboto,Arial,sans-serif;background:rgba(28,28,28,.96);color:white;border-radius:12px;padding:8px 0;box-shadow:0 4px 24px #0004;width:min(312px,95vw);color-scheme:dark}
+label,#power{display:flex;align-items:center;justify-content:space-between;padding:0 16px;height:44px;box-sizing:border-box;width:100%;cursor:pointer}
+label:hover,#power:hover{background:#ffffff1a}
+#power:after{content:"";width:36px;height:20px;border-radius:16px;background:radial-gradient(circle at 10px,#fff 7px,transparent 8px),#666}
+#power[aria-checked=true]:after{background:radial-gradient(circle at 26px,#fff 7px,transparent 8px),#f03}
+small{display:block;padding:0 16px 10px;color:#ccc;font-size:12px;border-bottom:1px solid #ffffff24}
+select{text-align:right;max-width:60%;font-size:13px}
+input{margin:0;accent-color:#f03}input[type=range]{width:52%;height:4px}
+`
 const host=document.createElement('div')
 host.style.cssText='display:inline-flex;align-items:center;height:100%;vertical-align:top;pointer-events:auto'
 const ui=host.attachShadow({mode:'closed'})
-ui.innerHTML=`<style>
-#entry{background:transparent;color:white;font:600 14px system-ui;padding:0 8px;height:100%;text-shadow:0 1px 4px black}
-#entry.on{color:#93ffda}
-section{position:fixed;inset:auto;margin:0;border:1px solid #ffffff25;max-height:70vh;overflow:auto;text-align:left;font:14px system-ui;background:#142427;color:white;border-radius:16px;padding:10px;box-shadow:0 4px 24px #0004}
-button,select{border:none;border-radius:9px;padding:8px;background:#acf4d5;color:#13332a;font-weight:bold;cursor:pointer}
-summary{cursor:pointer;padding:6px}label,small{display:block;margin:10px 4px}input{vertical-align:middle;accent-color:#55cd98}
-</style><button id="entry" popovertarget="panel">Cabin</button><section popover id="panel"><button id="power">Cabin · Bật</button> <small></small>
-<select><option value="manual">Thủ công</option><option value="all">Tự bật mọi video có phụ đề Anh</option><option value="channel">Theo kênh</option></select>
-<label><input type="checkbox"> Tự bật cho kênh này</label>
+host.className='ytp-button'
+ui.innerHTML=`<style>${menuCSS}</style>
+<button id="entry" popovertarget="panel" aria-label="Cabin · Thuyết minh tiếng Việt" title="Thuyết minh tiếng Việt">
+<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="2" y="4" width="20" height="16" rx="3" fill="none" stroke="currentColor" stroke-width="2"/><path fill="currentColor" d="M5 8h2.5l2.4 6 2.3-6h2.5l-3.5 8H8.6zM16 8h2.4v8H16z"/></svg>
+</button><section popover id="panel"><button role="switch" aria-checked="false" id="power">Thuyết minh tiếng Việt</button><small>Cabin</small>
+<label>Tự động bật <select><option value="manual">Tắt</option><option value="all">Mọi video</option><option value="channel">Theo kênh</option></select></label>
+<label>Bật cho kênh này <input type="checkbox"></label>
 <label>Giọng đọc <select id="speaker"><option value="mai_anh">Mai Anh</option><option value="ngoc_huyen">Ngọc Huyền</option><option value="linh">Linh · macOS</option></select></label>
 <label>Âm gốc <input type="range" min="0" max="100" value="10"></label>
 <label>Tiếng Việt <input type="range" min="0" max="100" value="100"></label></section>`
@@ -27,15 +40,22 @@ entry.onclick=()=>{
   panel.style.right=Math.max(8,innerWidth-box.right)+'px'
   panel.style.bottom=Math.max(8,innerHeight-box.top+12)+'px'
 }
-for(const type of ['click','keydown','mousedown','dblclick'])host.addEventListener(type,e=>e.stopPropagation())
+for(const type of ['click','mousedown','dblclick'])host.addEventListener(type,e=>e.stopPropagation())
+panel.addEventListener('keydown',e=>{
+  if(e.key!=='Escape')e.stopPropagation()
+})
+panel.addEventListener('toggle',()=>{
+  if(!panel.matches(':popover-open')&&ui.activeElement===entry)entry.blur()
+})
 const pending=new Set(),failed=new Set()
 let held=false,events,focusIndex=-1
 function status(s){
+  s=s||'Cabin'
   if(statusBox.textContent!==s)statusBox.textContent=s
-  const label=held?'Cabin …':enabled?'Cabin ✓':'Cabin'
-  if(entry.textContent!==label)entry.textContent=label
-  entry.title=s||'Cabin'
-  entry.className=enabled?'on':''
+  const label=enabled?'on'+(held?' loading':''):''
+  if(entry.className!==label)entry.className=label
+  const title=s==='Cabin'?'Thuyết minh tiếng Việt':s
+  if(entry.title!==title)entry.title=title
 }
 function hold(){
   if(!video.paused){
@@ -67,7 +87,7 @@ function toggle(on){
   pending.clear()
   failed.clear()
   enabled=on
-  button.textContent=on?'Cabin · Tắt':'Cabin · Bật'
+  button.setAttribute('aria-checked',String(on))
   status(on?'Đang lấy phụ đề…':'')
   if(!on){resume();return}
   tick()

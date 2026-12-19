@@ -1,5 +1,5 @@
 {
- "manifest_version":3,"name":"Cabin · Thuyết minh Việt","version":"0.3.1",
+ "manifest_version":3,"name":"Cabin · Thuyết minh Việt","version":"0.4.0",
  "permissions":["storage"],"host_permissions":["http://127.0.0.1/*"],
  "background":{"service_worker":"worker.js"},
  "content_scripts":[{"matches":["https://www.youtube.com/*"],"js":["player.js"]}]

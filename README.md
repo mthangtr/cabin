@@ -2,7 +2,7 @@
 
 1. Mở Cabin.command trên máy đã cài model. Để cửa sổ chạy khi xem. Dừng bằng Ctrl+C.
 2. Vào chrome://extensions, bật Developer mode, chọn Load unpacked và chọn thư mục extension. Tải lại tab YouTube.
-3. Mở video có phụ đề Anh, bấm Cabin · Bật ở góc phải. Trong Tuỳ chọn, chọn tự bật hoặc đánh dấu kênh. Chế độ thủ công là mặc định. Nếu bị lỡ câu đầu hãy tua lại sau khi đã tạo tiếng.
+3. Mở video có phụ đề Anh, bấm VI giữa nút phụ đề và Cài đặt rồi bật Thuyết minh tiếng Việt. Gạch đỏ báo đang bật. Mặc định là thủ công, có thể chọn tự bật cho mọi video hoặc theo kênh. Khi tua xa, Cabin chờ lời dịch rồi tự phát nếu video đang chạy.
 4. Dữ liệu nằm trong cache/ gồm transcript và WAV. Có thể xoá khi đã dừng server.
 
 Cài lại trên Mac Apple Silicon với uv, FFmpeg và giọng Linh có sẵn
@@ -16,7 +16,7 @@ uv pip install -r requirements.txt
 Fast hạ cả nhạc khi có thoại. Câu dài có thể bị đọc nhanh hoặc cắt. YouTube có thể giới hạn truy cập transcript. Tránh dùng cho video riêng tư. Transcript lấy từ YouTube, dịch qua tài khoản CLI và đọc local. Server chỉ nghe trên máy, không có xác thực giữa các ứng dụng local.
 
 ## Giọng Việt
-Mặc định Ngọc Huyền. Mở Tuỳ chọn → Giọng đọc để chuyển sang Mai Anh hoặc Linh. Sau khi cập nhật extension, nhấn Reload tại chrome://extensions rồi tải lại YouTube.
+Mặc định Ngọc Huyền. Mở VI → Giọng đọc để chuyển sang Mai Anh hoặc Linh. Sau khi cập nhật extension, nhấn Reload tại chrome://extensions rồi tải lại YouTube.
 
 Cài riêng VieNeu để tránh xung đột thư viện với MLX. Chạy từ thư mục dự án trước khi khởi động Cabin lần đầu trên máy mới.
 
