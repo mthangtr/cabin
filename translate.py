@@ -1,5 +1,7 @@
 import hashlib, json, os, subprocess, tempfile
 from pathlib import Path
+from threading import Lock, BoundedSemaphore
+from tempfile import NamedTemporaryFile
 from fastapi import HTTPException
 
 provider = os.getenv('CABIN_TRANSLATOR','codex')
@@ -15,9 +17,29 @@ if provider not in commands:
 def key(row):
     return hashlib.sha256(json.dumps([provider,1,row],sort_keys=True).encode()).hexdigest()
 
+slots = BoundedSemaphore(2)
+locks = [Lock() for _ in range(64)]
+
+def file(row):
+    return Path('cache')/(key(row)+'.txt')
+
 def translate(rows,index):
-    def file(row):
-        return Path('cache')/(key(row)+'.txt')
+    if file(rows[index]).exists():
+        return file(rows[index]).read_text()
+    with locks[int(key(rows[index])[:4],16)%len(locks)], slots:
+        return _translate(rows,index)
+
+def warm(rows,index):
+    # Only start the next batch when the current one is nearly consumed.
+    for i in range(index,min(index+5,len(rows))):
+        if not file(rows[i]).exists():
+            try:
+                translate(rows,i)
+            except HTTPException:
+                pass  # Playback retries on demand.
+            return
+
+def _translate(rows,index):
     if not file(rows[index]).exists():
         batch=[r for r in rows[index:index+8] if not file(r).exists()]
         data=[[round(r['end']-r['start'],1),r['text']] for r in batch]
@@ -41,5 +63,7 @@ No tools. Keep meaning, numbers and technical terms, omit fillers, aim for 4 syl
             print(provider,type(exc).__name__,str(getattr(exc,'stderr',''))[-350:],flush=True)
             raise HTTPException(502,'Lỗi dịch qua '+provider) from exc
         for r,v in zip(batch,values):
-            file(r).write_text(v.strip())
+            with NamedTemporaryFile('w',dir='cache',delete=False) as tmp:
+                tmp.write(v.strip())
+            os.replace(tmp.name,file(r))
     return file(rows[index]).read_text()

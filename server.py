@@ -1,10 +1,10 @@
 import base64, hashlib, json, re, subprocess, tempfile, time
 from pathlib import Path
 from typing import Literal
-from fastapi import FastAPI, HTTPException
+from fastapi import FastAPI, HTTPException, BackgroundTasks
 from fastapi.middleware.trustedhost import TrustedHostMiddleware
 from youtube_transcript_api import YouTubeTranscriptApi
-from translate import translate, key
+from translate import translate, key, warm
 from threading import Lock
 
 app = FastAPI(docs_url=None, redoc_url=None)
@@ -62,18 +62,21 @@ def neural_voice(key, text, path):
     raise HTTPException(503, 'VieNeu không tạo được âm thanh')
 
 @app.get('/speech/{vid}/{index}')
-def speech(vid:str,index:int,voice:Literal['mai_anh','ngoc_huyen','linh']='ngoc_huyen'):
+def speech(background: BackgroundTasks,vid:str,index:int,voice:Literal['mai_anh','ngoc_huyen','linh']='ngoc_huyen'):
     if not re.fullmatch('[a-zA-Z0-9_-]{11}',vid) or not (cache/(vid+'.json')).exists():
         raise HTTPException(404)
+    rows=transcript(vid)
+    if not 0<=index<len(rows):
+        raise HTTPException(404)
+    row=rows[index]
+    path=cache/(hashlib.sha256(('v3'+voice+key(row)).encode()).hexdigest()+'.wav')
+    background.add_task(warm,rows,index+1)
+    if path.exists():
+        return base64.b64encode(path.read_bytes()).decode()
+    t=time.monotonic()
+    vi=translate(rows,index)
     with speech_lock:
-        rows=transcript(vid)
-        if not 0<=index<len(rows):
-            raise HTTPException(404)
-        row=rows[index]
-        path=cache/(hashlib.sha256(('v3'+voice+key(row)).encode()).hexdigest()+'.wav')
         if not path.exists():
-            t=time.monotonic()
-            vi=translate(rows,index)
             with tempfile.TemporaryDirectory() as d:
                 if voice != 'linh':
                     neural_voice(voice, vi, d+'/out.wav')
@@ -81,6 +84,8 @@ def speech(vid:str,index:int,voice:Literal['mai_anh','ngoc_huyen','linh']='ngoc_
                     src=d+'/voice.aiff'
                     subprocess.run(['say','-v','Linh','-r','190','-o',src,'-f','-'],input=vi.encode(),check=True)
                     subprocess.run(['ffmpeg','-loglevel','error','-i',src,'-ar','24000','-ac','1',d+'/out.wav'],check=True)
-                path.write_bytes(Path(d+'/out.wav').read_bytes())
+                with tempfile.NamedTemporaryFile(dir=cache,delete=False) as tmp:
+                    tmp.write(Path(d+'/out.wav').read_bytes())
+                Path(tmp.name).replace(path)
             print(round(time.monotonic()-t,2),vi,flush=True)
         return base64.b64encode(path.read_bytes()).decode()
