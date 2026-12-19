@@ -75,7 +75,7 @@ def speech(background: BackgroundTasks,vid:str,index:int,voice:Literal['mai_anh'
     vi=spoken(translate(rows,index))
     version='v5' if re.search(r'\bagents?\b',vi,re.I) else 'v4'
     path=cache/(hashlib.sha256((version+voice+key(row)).encode()).hexdigest()+'.wav')
-    fitted=cache/('fit3-'+path.name)
+    fitted=cache/('fit4-'+path.name)
     background.add_task(warm,rows,index+1)
     if fitted.exists():
         return base64.b64encode(fitted.read_bytes()).decode()

@@ -9,20 +9,26 @@ def breathing_space(samples, rate, spare):
     """Lengthen existing internal quiet pauses, never vowels or the ending."""
     frame=rate//100
     blocks=samples[:len(samples)//frame*frame].reshape(-1,frame)
-    quiet=np.max(np.abs(blocks.astype('i4')),axis=1)<180
+    quiet=np.mean(blocks.astype('f4')**2,axis=1)<250**2
     edges=np.diff(np.r_[0,quiet,0])
     sites=[]
     for left,right in zip(np.where(edges==1)[0],np.where(edges==-1)[0]):
-        if left<5 or right>len(quiet)-5 or not 10<=right-left<=36:
+        if left<5 or right>len(quiet)-5 or not 9<=right-left<=45:
             continue
         if sites and left-sites[-1][0]<90:
             continue
         center=(left+right)//2
-        sites.append((center,min(.16,.44-(right-left)/100)))
+        sites.append((center,min(.22,.52-(right-left)/100)))
     if not sites:
         return samples
-    extra=min(.16,spare/len(sites))
-    parts=np.split(samples,[center*frame for center,_ in sites])
+    extra=min(.22,spare/len(sites))
+    # Splice near a zero crossing so a breath doesn't create a click.
+    cuts=[]
+    for center,_ in sites:
+        start=center*frame-frame
+        region=samples[start:start+2*frame].astype('i4')
+        cuts.append(start+1+np.argmin(abs(region[1:])+abs(region[:-1])))
+    parts=np.split(samples,cuts)
     result=[parts[0]]
     for (_,limit),part in zip(sites,parts[1:]):
         result.extend([np.zeros(int(rate*min(limit,extra)),dtype='<i2'),part])
