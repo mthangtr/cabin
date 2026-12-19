@@ -7,7 +7,7 @@ tts = Vieneu(mode="v3turbo")
 voices = {"mai_anh": "Mai Anh", "ngoc_huyen": "Ngọc Huyền"}
 
 # VieNeu normalizes English words before applying these phoneme overrides.
-pronunciations = {'agent': 'ˈəɪ dʒˈənt', 'agents': 'ˈəɪ dʒˈənts'}
+pronunciations = {'useeffect': 'jˈuːz ɪfˈɛkt', 'agent': 'ˈəɪ dʒˈənt', 'agents': 'ˈəɪ dʒˈənts'}
 
 def render(key, text, path):
     audio = tts.infer(text, voice=voices[key], max_chars=140, temperature=0.65, phoneme_dict=pronunciations)

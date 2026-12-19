@@ -11,7 +11,7 @@ class LanguageTests(unittest.TestCase):
     def test_spoken_technical_terms(self):
         self.assertEqual(spoken("AGENTS.md"), "agents chấm em đi")
         self.assertEqual(spoken('AI agent gọi API bằng useEffect.'),
-                         'ây ai agent gọi ây pi ai bằng use effect.')
+                         'ây ai agent gọi ây pi ai bằng useeffect.')
         self.assertEqual(spoken('OpenAI, ai, APIClient'), 'OpenAI, ai, APIClient')
 
     def test_sentence_across_captions(self):
