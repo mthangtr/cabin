@@ -80,7 +80,7 @@ flowchart LR
 
 Cabin giữ thuật ngữ trong bản dịch và điều chỉnh riêng cách đọc trước khi tạo tiếng. Ví dụ, `AI` đọc là “ây ai” còn `ai` trong câu hỏi tiếng Việt giữ nguyên. Xem [quy tắc phát âm](terms.py) và [từ điển âm vị](voice.py).
 
-Transcript, bản dịch và audio nằm trong `cache/`. Bản dịch được lưu riêng theo CLI, audio theo giọng. Dừng dịch vụ trước khi xóa cache. Lần xem sau sẽ cần dịch và tạo lại audio. Terminal có thể hiển thị lời dịch trong lúc xử lý.
+Transcript, bản dịch và audio nằm trong `cache/`. Bản dịch dùng chung cho cả hai CLI, audio lưu riêng theo giọng. Dừng dịch vụ trước khi xóa cache. Lần xem sau sẽ cần dịch và tạo lại audio. Terminal có thể hiển thị lời dịch trong lúc xử lý.
 
 ## Khắc phục sự cố
 
@@ -89,7 +89,7 @@ Transcript, bản dịch và audio nằm trong `cache/`. Bản dịch được l
 | Không thấy **VI** | Mở video trên `www.youtube.com/watch`, di chuột vào trình phát và tải lại trang. Kiểm tra Cabin đang bật trong Chrome. |
 | Hiện **Hãy mở Cabin.command** | Kiểm tra Terminal và cổng `8765`. Chỉ chạy một dịch vụ Cabin trên máy. |
 | Không lấy được phụ đề Anh | Kiểm tra danh sách phụ đề trên YouTube. YouTube đôi khi giới hạn truy cập transcript. |
-| Không có giọng Việt | Chạy lại lệnh `.voice/bin/python voice.py --demo`, thử CLI đã chọn trong Terminal và kiểm tra trạng thái đăng nhập. |
+| Không có giọng Việt | Chạy lại lệnh `.voice/bin/python voice.py --demo`, thử `claude` và `codex` trong Terminal, kiểm tra trạng thái đăng nhập và hạn mức. `cabin logs` ghi lại CLI nào lỗi và lý do. |
 
 ## Phát triển
 
