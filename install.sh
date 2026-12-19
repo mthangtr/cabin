@@ -5,12 +5,12 @@ cd "${0:A:h}"
   echo 'Cabin cần macOS Apple Silicon.' >&2
   exit 1
 }
-provider=${CABIN_TRANSLATOR:-codex}
-[[ $provider == codex || $provider == claude ]] || {
-  echo 'CABIN_TRANSLATOR phải là codex hoặc claude.' >&2
+command -v claude >/dev/null || command -v codex >/dev/null || {
+  echo 'Thiếu claude hoặc codex. Xem README.md để cài đặt.' >&2
   exit 1
 }
-for tool in uv ffmpeg "$provider"; do
+command -v claude >/dev/null || echo 'Không thấy claude, Cabin sẽ dịch bằng codex.' >&2
+for tool in uv ffmpeg; do
   command -v "$tool" >/dev/null || { echo "Thiếu $tool. Xem README.md để cài đặt." >&2; exit 1; }
 done
 

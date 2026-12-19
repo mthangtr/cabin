@@ -9,11 +9,11 @@
 Cabin gồm một tiện ích Chrome và một dịch vụ Python chạy trên macOS. Giọng mặc định là **Ngọc Huyền**, nữ miền Bắc. Bạn cũng có thể chọn Mai Anh hoặc giọng Linh của macOS.
 
 > [!IMPORTANT]
-> Cabin tạo giọng nói trên máy. Khi cần dịch, Cabin gửi từng nhóm phụ đề tiếng Anh đến **Codex CLI** hoặc **Claude Code** qua tài khoản đã đăng nhập. Bạn cần kết nối mạng và có thể sử dụng hạn mức của tài khoản. Chỉ bật Cabin cho nội dung bạn được phép chia sẻ với dịch vụ dịch.
+> Cabin tạo giọng nói trên máy. Khi cần dịch, Cabin gửi từng nhóm phụ đề tiếng Anh đến **Claude Code** qua tài khoản đã đăng nhập, và chuyển sang **Codex CLI** nếu Claude lỗi hoặc chưa cài. Bạn cần kết nối mạng và có thể sử dụng hạn mức của tài khoản. Chỉ bật Cabin cho nội dung bạn được phép chia sẻ với dịch vụ dịch.
 
 ## Cài đặt trên Mac Apple Silicon
 
-Bạn cần Google Chrome, Git, [uv](https://docs.astral.sh/uv/), [FFmpeg](https://ffmpeg.org/) và một trong hai CLI đã đăng nhập. Mặc định Cabin gọi [Codex CLI](https://github.com/openai/codex). Nếu dùng [Claude Code](https://code.claude.com/), chọn lệnh tương ứng ở bước 2.
+Bạn cần Google Chrome, Git, [uv](https://docs.astral.sh/uv/), [FFmpeg](https://ffmpeg.org/) và ít nhất một trong hai CLI đã đăng nhập. Cabin gọi [Claude Code](https://code.claude.com/) trước. Nếu Claude lỗi (hết hạn mức, hết thời gian, kết quả sai định dạng) hoặc chưa cài, Cabin dịch lại nhóm đó bằng [Codex CLI](https://github.com/openai/codex).
 
 ### 1. Tải mã nguồn
 
@@ -26,12 +26,11 @@ cd cabin
 
 ### 2. Cài dịch vụ chạy nền
 
-Nếu đang chạy `Cabin.command`, hãy dừng bằng `Ctrl+C` trước. Chọn một lệnh theo CLI đã đăng nhập.
+Nếu đang chạy `Cabin.command`, hãy dừng bằng `Ctrl+C` trước, rồi chạy:
 
-| Dịch phụ đề bằng | Lệnh cài đặt |
-| --- | --- |
-| Codex CLI | `./install.sh` |
-| Claude Code | `CABIN_TRANSLATOR=claude ./install.sh` |
+```bash
+./install.sh
+```
 
 Trình cài đặt tạo hai môi trường Python 3.12, cài thư viện, tải [VieNeu-TTS](https://github.com/pnnbao97/VieNeu-TTS) và tạo thử một câu bằng giọng Ngọc Huyền. Lần đầu cần mạng để tải model. Khi thấy `"ready":true`, bạn có thể đóng Terminal và chuyển sang bước 3. Cabin tự khởi động mỗi lần bạn đăng nhập. Nếu chuyển thư mục dự án, hãy chạy lại trình cài đặt.
 
@@ -47,12 +46,7 @@ VieNeu tự thoát sau 15 phút kể từ lần tổng hợp giọng gần nhấ
 
 Nếu `~/.local/bin` chưa có trong `PATH`, dùng `./cabin` trong thư mục dự án.
 
-**Chạy thủ công** khi chưa cài dịch vụ nền hoặc đã chạy `cabin stop`. Chọn một trong hai lệnh sau.
-
-| Dịch phụ đề bằng | Lệnh khởi động |
-| --- | --- |
-| Codex CLI | `./Cabin.command` |
-| Claude Code | `CABIN_TRANSLATOR=claude ./Cabin.command` |
+**Chạy thủ công** khi chưa cài dịch vụ nền hoặc đã chạy `cabin stop`: chạy `./Cabin.command`.
 
 Giữ cửa sổ Terminal mở khi xem. Khi thấy `http://127.0.0.1:8765` trong Terminal, dịch vụ đã sẵn sàng. Nhấn `Ctrl+C` để dừng.
 
@@ -77,7 +71,7 @@ Giữ cửa sổ Terminal mở khi xem. Khi thấy `http://127.0.0.1:8765` trong
 ```mermaid
 flowchart LR
     A[Phụ đề YouTube] --> B[Gom câu theo mốc thời gian]
-    B --> C[Codex CLI hoặc Claude Code]
+    B --> C[Claude Code, dự phòng Codex CLI]
     C --> D[Chuẩn hóa phát âm]
     D --> E[VieNeu hoặc Linh trên Mac]
     E --> F[FFmpeg căn thời lượng]

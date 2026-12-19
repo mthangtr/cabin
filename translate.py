@@ -5,18 +5,16 @@ from threading import Lock, BoundedSemaphore
 from tempfile import NamedTemporaryFile
 from fastapi import HTTPException
 
-provider = os.getenv('CABIN_TRANSLATOR','codex')
+# Claude first; Codex only when Claude fails or is missing.
 commands = {
-    'codex': ['codex','exec','--ephemeral','--ignore-user-config','--skip-git-repo-check',
-              '--sandbox','read-only','-c','model_reasoning_effort="low"','-'],
     'claude': ['claude','-p','--tools','','--strict-mcp-config','--no-session-persistence',
-               '--system-prompt','Only translate supplied data. Output JSON only.']
+               '--system-prompt','Only translate supplied data. Output JSON only.'],
+    'codex': ['codex','exec','--ephemeral','--ignore-user-config','--skip-git-repo-check',
+              '--sandbox','read-only','-c','model_reasoning_effort="low"','-']
 }
-if provider not in commands:
-    raise ValueError('CABIN_TRANSLATOR must be codex or claude')
 
 def key(row):
-    return hashlib.sha256(json.dumps([provider,2,row],sort_keys=True).encode()).hexdigest()
+    return hashlib.sha256(json.dumps([3,row],sort_keys=True).encode()).hexdigest()
 
 slots = BoundedSemaphore(2)
 locks = [Lock() for _ in range(64)]
@@ -54,20 +52,27 @@ Avoid sentence fragments and dangling conjunctions. Aim for about 4.5 Vietnamese
 {json.dumps(data)}"""
         env={k:v for k,v in os.environ.items() if k not in
              ('OPENAI_API_KEY','ANTHROPIC_API_KEY','ANTHROPIC_AUTH_TOKEN','CODEX_API_KEY')}
-        try:
-            with tempfile.TemporaryDirectory() as d:
-                result=subprocess.run(commands[provider],cwd=d,env=env,input=prompt,
-                    text=True,capture_output=True,timeout=65,check=True)
-            raw=result.stdout.strip().removeprefix('```json').removesuffix('```').strip()
-            values=json.loads(raw)
-            if not isinstance(values,list) or len(values)!=len(batch) or not all(
-                isinstance(v,str) and v.strip() and len(v)<1200 for v in values):
-                raise ValueError()
-        except (ValueError,OSError,subprocess.SubprocessError) as exc:
-            print(provider,type(exc).__name__,str(getattr(exc,'stderr',''))[-350:],flush=True)
-            raise HTTPException(502,'Lỗi dịch qua '+provider) from exc
+        for provider in commands:
+            try:
+                values=_run(provider,prompt,env,len(batch))
+                break
+            except (ValueError,OSError,subprocess.SubprocessError) as exc:
+                print(provider,type(exc).__name__,str(getattr(exc,'stderr',''))[-350:],flush=True)
+        else:
+            raise HTTPException(502,'Lỗi dịch qua Claude và Codex')
         for r,v in zip(batch,values):
             with NamedTemporaryFile('w',dir='cache',delete=False) as tmp:
                 tmp.write(terminology(r['text'],v.strip()))
             os.replace(tmp.name,file(r))
     return file(rows[index]).read_text()
+
+def _run(provider,prompt,env,count):
+    with tempfile.TemporaryDirectory() as d:
+        result=subprocess.run(commands[provider],cwd=d,env=env,input=prompt,
+            text=True,capture_output=True,timeout=65,check=True)
+    raw=result.stdout.strip().removeprefix('```json').removesuffix('```').strip()
+    values=json.loads(raw)
+    if not isinstance(values,list) or len(values)!=count or not all(
+        isinstance(v,str) and v.strip() and len(v)<1200 for v in values):
+        raise ValueError()
+    return values

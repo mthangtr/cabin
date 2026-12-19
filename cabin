@@ -43,11 +43,9 @@ label, dest, log = sys.argv[1:]
 root = Path.cwd()
 idle = int(os.getenv('CABIN_IDLE_SECONDS', '900'))
 assert idle > 0
-provider = os.getenv('CABIN_TRANSLATOR','codex')
-assert provider in ('codex','claude')
 job = dict(Label=label, ProgramArguments=[str(root/'Cabin.command')],
            ProcessType="Interactive", WorkingDirectory=str(root), KeepAlive=True, RunAtLoad=True,
-           EnvironmentVariables=dict(CABIN_IDLE_SECONDS=str(idle), CABIN_TRANSLATOR=provider,
+           EnvironmentVariables=dict(CABIN_IDLE_SECONDS=str(idle),
                                      PATH='/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin'),
            StandardOutPath=log, StandardErrorPath=log)
 tmp = Path(dest+'.tmp')
