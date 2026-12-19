@@ -72,8 +72,8 @@ def speech(background: BackgroundTasks,vid:str,index:int,voice:Literal['mai_anh'
     if not 0<=index<len(rows):
         raise HTTPException(404)
     row=rows[index]
-    path=cache/(hashlib.sha256(('v3'+voice+key(row)).encode()).hexdigest()+'.wav')
-    fitted=cache/('fit2-'+path.name)
+    path=cache/(hashlib.sha256(('v4'+voice+key(row)).encode()).hexdigest()+'.wav')
+    fitted=cache/('fit3-'+path.name)
     background.add_task(warm,rows,index+1)
     if fitted.exists():
         return base64.b64encode(fitted.read_bytes()).decode()

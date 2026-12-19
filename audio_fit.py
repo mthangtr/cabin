@@ -1,12 +1,43 @@
 """Fit a complete utterance to its cue, leaving room for browser startup."""
 import io
+import numpy as np
 import subprocess
 import wave
 from pathlib import Path
 
+def breathing_space(samples, rate, spare):
+    """Lengthen existing internal quiet pauses, never vowels or the ending."""
+    frame=rate//100
+    blocks=samples[:len(samples)//frame*frame].reshape(-1,frame)
+    quiet=np.max(np.abs(blocks.astype('i4')),axis=1)<180
+    edges=np.diff(np.r_[0,quiet,0])
+    sites=[]
+    for left,right in zip(np.where(edges==1)[0],np.where(edges==-1)[0]):
+        if left<5 or right>len(quiet)-5 or not 10<=right-left<=36:
+            continue
+        if sites and left-sites[-1][0]<90:
+            continue
+        center=(left+right)//2
+        sites.append((center,min(.16,.44-(right-left)/100)))
+    if not sites:
+        return samples
+    extra=min(.16,spare/len(sites))
+    parts=np.split(samples,[center*frame for center,_ in sites])
+    result=[parts[0]]
+    for (_,limit),part in zip(sites,parts[1:]):
+        result.extend([np.zeros(int(rate*min(limit,extra)),dtype='<i2'),part])
+    return np.concatenate(result)
+
 def fit(raw: Path, seconds: float) -> bytes:
     with wave.open(str(raw)) as wav:
         duration = wav.getnframes() / wav.getframerate()
+        rate=wav.getframerate()
+        pcm=wav.readframes(wav.getnframes())
+        if wav.getnchannels()!=1 or wav.getsampwidth()!=2:
+            raise ValueError('Expected mono PCM16')
+    if seconds-duration>.7:
+        pcm=breathing_space(np.frombuffer(pcm,dtype='<i2'),rate,seconds-duration-.55).tobytes()
+        duration=len(pcm)/(2*rate)
     window = seconds - min(.16, seconds * .12)
     filters = []
     ratio = duration / window
@@ -14,16 +45,18 @@ def fit(raw: Path, seconds: float) -> bytes:
         filters.append('atempo=2')
         ratio /= 2
     # Ease rushed speech into the available space without stretching long silences.
-    if ratio < .94 and seconds-duration > .65:
-        ratio = max(.86, duration/(seconds-.40))
-    if ratio > 1 or ratio < .94:
+    if ratio < .94 and seconds-duration > .9:
+        ratio = max(.965, duration/(seconds-.60))
+    else:
+        ratio=max(1,ratio)
+    if ratio != 1:
         filters.append(f'atempo={ratio:.6f}')
     # Reverse for a fade anchored to the real last sample, including any
     # rounding from atempo. Never truncate the final syllable with -t.
     filters.extend(['afade=t=in:d=0.009','areverse','afade=t=in:d=0.028','areverse'])
-    data = subprocess.run(['ffmpeg','-v','error','-i',str(raw),'-af',','.join(filters),
+    data = subprocess.run(['ffmpeg','-v','error','-f','s16le','-ar',str(rate),'-ac','1','-i','pipe:0','-af',','.join(filters),
                            '-ar','24000','-ac','1','-f','s16le','pipe:1'],
-                          stdout=subprocess.PIPE,check=True,timeout=15).stdout
+                          input=pcm,stdout=subprocess.PIPE,check=True,timeout=15).stdout
     if not data:
         raise ValueError('Empty speech')
     output=io.BytesIO()

@@ -7,7 +7,7 @@ tts = Vieneu(mode="v3turbo")
 voices = {"mai_anh": "Mai Anh", "ngoc_huyen": "Ngọc Huyền"}
 
 def render(key, text, path):
-    audio = tts.infer(text, voice=voices[key])
+    audio = tts.infer(text, voice=voices[key], max_chars=140, temperature=0.65)
     sf.write(path, audio, tts.sample_rate)
 
 if __name__ == "__main__":
