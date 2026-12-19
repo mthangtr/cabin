@@ -1,0 +1,9 @@
+.venv/
+cache/
+parts/
+weights.tmp
+__pycache__/
+*.log
+.voice/
+*.wav
+.DS_Store

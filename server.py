@@ -1,0 +1,86 @@
+import base64, hashlib, json, re, subprocess, tempfile, time
+from pathlib import Path
+from typing import Literal
+from fastapi import FastAPI, HTTPException
+from fastapi.middleware.trustedhost import TrustedHostMiddleware
+from youtube_transcript_api import YouTubeTranscriptApi
+from translate import translate, key
+from threading import Lock
+
+app = FastAPI(docs_url=None, redoc_url=None)
+app.add_middleware(TrustedHostMiddleware, allowed_hosts=['127.0.0.1'])
+cache = Path('cache')
+cache.mkdir(exist_ok=True)
+speech_lock = Lock()
+
+def group(rows):
+    result = []
+    for row in rows:
+        line = re.sub(r'\[[^]]*\]|♪', '', row.text).strip()
+        if not line:
+            continue
+        start, end = row.start, row.start + row.duration
+        if result and start - result[-1]['end'] < .8 and end-result[-1]['start'] < 9 and not re.search(r'[.!?]$',result[-1]['text']):
+            result[-1]['text'] += ' '+line
+            result[-1]['end'] = end
+        else:
+            result.append(dict(start=start,end=end,text=line))
+    for a,b in zip(result,result[1:]):
+        a['end'] = min(b['start'],a['end']+.35)
+    return [a for a in result if a['end']-a['start']>.15]
+
+@app.get('/transcript/{vid}')
+def transcript(vid:str):
+    if not re.fullmatch('[a-zA-Z0-9_-]{11}',vid):
+        raise HTTPException(400)
+    path=cache/(vid+'.json')
+    if path.exists():
+        return json.loads(path.read_text())
+    try:
+        rows=group(YouTubeTranscriptApi().fetch(vid,languages=['en','en-US','en-GB']))
+    except Exception as e:
+        print(type(e).__name__)
+        raise HTTPException(422,'Không lấy được transcript tiếng Anh')
+    if rows:
+        path.write_text(json.dumps(rows))
+    return rows
+
+engine = None
+
+def neural_voice(key, text, path):
+    global engine
+    if engine is None or engine.poll() is not None:
+        engine = subprocess.Popen(['.voice/bin/python', '-u', 'voice.py'],
+                                  stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True)
+    engine.stdin.write(json.dumps([key, text, str(path)]) + '\n')
+    engine.stdin.flush()
+    for line in engine.stdout:
+        if line.strip() == 'CABIN_OK':
+            return
+        if line.strip() == 'CABIN_ERROR':
+            break
+    raise HTTPException(503, 'VieNeu không tạo được âm thanh')
+
+@app.get('/speech/{vid}/{index}')
+def speech(vid:str,index:int,voice:Literal['mai_anh','ngoc_huyen','linh']='ngoc_huyen'):
+    if not re.fullmatch('[a-zA-Z0-9_-]{11}',vid) or not (cache/(vid+'.json')).exists():
+        raise HTTPException(404)
+    with speech_lock:
+        rows=transcript(vid)
+        if not 0<=index<len(rows):
+            raise HTTPException(404)
+        row=rows[index]
+        path=cache/(hashlib.sha256(('v3'+voice+key(row)).encode()).hexdigest()+'.wav')
+        if not path.exists():
+            t=time.monotonic()
+            vi=translate(rows,index)
+            with tempfile.TemporaryDirectory() as d:
+                if voice != 'linh':
+                    neural_voice(voice, vi, d+'/out.wav')
+                else:
+                    src=d+'/voice.aiff'
+                    subprocess.run(['say','-v','Linh','-r','190','-o',src,'-f','-'],input=vi.encode(),check=True)
+                    subprocess.run(['ffmpeg','-loglevel','error','-i',src,'-ar','24000','-ac','1',d+'/out.wav'],check=True)
+                path.write_bytes(Path(d+'/out.wav').read_bytes())
+            print(round(time.monotonic()-t,2),vi,flush=True)
+        return base64.b64encode(path.read_bytes()).decode()

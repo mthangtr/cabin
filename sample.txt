@@ -1,0 +1,1 @@
+Bạn thử nhìn vào con số này nhé. Dù hình ảnh chỉ có hai mươi tám điểm ảnh mỗi chiều, bộ não vẫn nhận ra ngay đây là số ba. Vậy máy tính làm điều đó bằng cách nào?
