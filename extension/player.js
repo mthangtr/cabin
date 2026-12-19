@@ -20,7 +20,7 @@ speaker.onchange=()=>{
   if(enabled)toggle(true)
 }
 const button=ui.querySelector('#power'),statusBox=ui.querySelector('small'),mode=ui.querySelector('select')
-let id='',channel='',video,rows=[],enabled=false,epoch=0,busy=false,current,base=null,clips=new Map()
+let id='',channel='',video,rows=[],enabled=false,epoch=0,current,base=null,clips=new Map()
 const entry=ui.querySelector('#entry'),panel=ui.querySelector('#panel')
 entry.onclick=()=>{
   const box=host.getBoundingClientRect()
@@ -28,7 +28,8 @@ entry.onclick=()=>{
   panel.style.bottom=Math.max(8,innerHeight-box.top+12)+'px'
 }
 for(const type of ['click','keydown','mousedown','dblclick'])host.addEventListener(type,e=>e.stopPropagation())
-let held=false,events
+const pending=new Set(),failed=new Set()
+let held=false,events,focusIndex=-1
 function status(s){
   if(statusBox.textContent!==s)statusBox.textContent=s
   const label=held?'Cabin …':enabled?'Cabin ✓':'Cabin'
@@ -63,7 +64,8 @@ function toggle(on){
   silence()
   rows=[]
   clips.clear()
-  busy=false
+  pending.clear()
+  failed.clear()
   enabled=on
   button.textContent=on?'Cabin · Tắt':'Cabin · Bật'
   status(on?'Đang lấy phụ đề…':'')
@@ -86,33 +88,43 @@ remember.onchange=()=>{
 function auto(){toggle(mode.value==='all'||mode.value==='channel'&&remember.checked)}
 async function prepare(i){
   const token=epoch
-  busy=true
+  pending.add(i)
   try{
     const {data,error}=await chrome.runtime.sendMessage('/speech/'+id+'/'+i+'?voice='+speaker.value)
     if(token!==epoch)return
-    if(error){toggle(false);status(error);return}
+    if(error){if(i===focusIndex)fail(error);else failed.add(i);return}
     const audio=new Audio('data:audio/wav;base64,'+data)
     audio.onerror=()=>{if(token===epoch&&clips.get(i)===audio)fail('Lỗi audio')}
     clips.set(i,audio)
   }catch{
-    if(token===epoch)fail('Lỗi kết nối')
-  }finally{if(token===epoch)busy=false}
+    if(token===epoch&&i===focusIndex)fail('Lỗi kết nối')
+    else if(token===epoch)failed.add(i)
+  }finally{if(token===epoch)pending.delete(i)}
 }
 function tick(){
   if(!enabled)return
+  if(!chrome.runtime.id){toggle(false);return}
   if(video.ended||document.querySelector('#movie_player.ad-showing')){silence();resume();return}
   if(!rows.length){hold();status('Đang lấy phụ đề…');return}
   const t=video.currentTime
   const i=rows.findIndex(r=>r.end>t)
   if(i<0){silence();resume();return}
-  for(const k of clips.keys())if(k<i-3||k>i+12)clips.delete(k)
-  if(!busy)for(let k=i;k<Math.min(rows.length,i+12);k++){
-    if(!clips.has(k)){prepare(k);break}
+  focusIndex=i
+  // Keep recent audio for replay. A seek can jump ahead of a pending prefetch.
+  if(clips.size>30){
+    for(const k of clips.keys())if(k<i-8||k>i+14)clips.delete(k)
+  }
+  if(!video.seeking&&!clips.has(i)&&!pending.has(i)&&pending.size<2)prepare(i)
+  if(!pending.size&&!video.seeking&&clips.has(i)){
+    const horizon=video.paused&&!held?22:Math.max(45,55*video.playbackRate)
+    for(let k=i+1;k<Math.min(rows.length,i+14)&&rows[k].start<t+horizon;k++){
+      if(!clips.has(k)&&!failed.has(k)){prepare(k);break}
+    }
   }
   const a=clips.get(i),r=rows[i]
   const near=t>=r.start-.45
   const ready=a?.readyState>=3&&a.duration>0
-  if(near&&!ready){hold();status('Đang dịch…');return}
+  if((near||held)&&!ready){hold();status('Đang dịch…');return}
   if(current!==a&&current){current.pause();current=null}
   if(!near||video.paused&&!held){silence()}
   else{
@@ -137,7 +149,7 @@ function tick(){
   a.muted=video.muted
   a.playbackRate=Math.min(4,speed*video.playbackRate)
   if(Math.abs(a.currentTime-pos)>.22)a.currentTime=pos
-  if(a.paused)a.play().catch(()=>{if(current===a){toggle(false);status('Bấm Bật để thử lại')}})
+  if(a.paused)a.play().catch(err=>{if(current===a&&err.name!=='AbortError'){fail('Bấm Bật để thử lại')}})
 
 }
 function scan(){
