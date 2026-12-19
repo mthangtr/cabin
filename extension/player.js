@@ -37,6 +37,7 @@ let id='',channel='',video,rows=[],enabled=false,epoch=0,current,base=null,clips
 const entry=ui.querySelector('#entry'),panel=ui.querySelector('#panel')
 entry.onclick=()=>{
   const box=host.getBoundingClientRect()
+  if(enabled)report()
   panel.style.right=Math.max(8,innerWidth-box.right)+'px'
   panel.style.bottom=Math.max(8,innerHeight-box.top+12)+'px'
 }
@@ -54,11 +55,21 @@ function status(s){
   if(statusBox.textContent!==s)statusBox.textContent=s
   const label=enabled?'on'+(held?' loading':''):''
   if(entry.className!==label)entry.className=label
-  const title=s==='Cabin'?'Thuyết minh tiếng Việt':s
+  const title=enabled&&panel.matches?.(':popover-open')?statusBox.title:s==='Cabin'?'Thuyết minh tiếng Việt':s
   if(entry.title!==title)entry.title=title
+}
+function newStats(){
+  return {starts:0,holds:0,cuts:0,peak:0,started:null,origin:0}
+}
+let stats=newStats()
+function report(){
+  const elapsed=stats.started===null?0:(performance.now()-stats.started)/1000
+  statusBox.title=stats.starts+' câu · '+stats.holds+' lần chờ · '+stats.cuts+
+    ' câu ngắt · lệch tối đa '+stats.peak+' ms · '+(video.currentTime-stats.origin).toFixed(1)+' s video / '+elapsed.toFixed(1)+' s'
 }
 function hold(){
   if(!video.paused){
+    if(stats.starts&&!held)stats.holds++
     held=true
     video.pause()
   }
@@ -80,6 +91,7 @@ function silence(){
   base=null
 }
 function toggle(on){
+  stats=newStats()
   const token=++epoch
   silence()
   rows=[]
@@ -145,7 +157,11 @@ function tick(){
   const near=t>=r.start-.45
   const ready=a?.readyState>=3&&a.duration>0
   if((near||held)&&!ready){hold();status('Đang dịch…');return}
-  if(current!==a&&current){current.pause();current=null}
+  if(current!==a&&current){
+    if(!video.seeking&&!current.ended&&current.duration-current.currentTime>.03)stats.cuts++
+    current.pause()
+    current=null
+  }
   if(!near||video.paused&&!held){silence()}
   else{
     if(base===null)base=video.volume
@@ -162,13 +178,24 @@ function tick(){
     return
   }
   const speed=Math.max(1,a.duration/(r.end-r.start))
+  const entering=current!==a
   const pos=(t-r.start)*speed
   if(a.ended&&pos>a.duration-.3)return
+  if(entering){
+    if(stats.started===null){stats.started=performance.now();stats.origin=t}
+    stats.starts++
+    report()
+  }
   current=a
   a.volume=base*voice.value/100
   a.muted=video.muted
-  a.playbackRate=Math.min(4,speed*video.playbackRate)
-  if(Math.abs(a.currentTime-pos)>.22)a.currentTime=pos
+  // Correct normal decoder latency gently instead of skipping a syllable.
+  const drift=pos-a.currentTime
+  if(!entering&&!a.paused)stats.peak=Math.max(stats.peak,Math.round(Math.abs(drift)*1000))
+  if((entering||a.paused)&&Math.abs(drift)>.12||Math.abs(drift)>.55)a.currentTime=pos
+  const adjustment=Math.abs(drift)>.065&&!entering?Math.max(-.08,Math.min(.12,drift*.65)):0
+  const rate=Math.min(4,speed*video.playbackRate*(1+adjustment))
+  if(a.playbackRate!==rate)a.playbackRate=rate
   if(a.paused)a.play().catch(err=>{if(current===a&&err.name!=='AbortError'){fail('Bấm Bật để thử lại')}})
 
 }

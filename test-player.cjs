@@ -1,6 +1,6 @@
 const vm=require('node:vm'),assert=require('node:assert/strict')
 const ui={querySelector:()=>({setAttribute(){},addEventListener(){}}),querySelectorAll:()=>[{}, {value:10},{value:100}]}
-const ctx=vm.createContext({document:{createElement:()=>({style:{},addEventListener:()=>{},attachShadow:()=>ui}),querySelector:()=>null},
+const ctx=vm.createContext({performance,document:{createElement:()=>({style:{},addEventListener:()=>{},attachShadow:()=>ui}),querySelector:()=>null},
  chrome:{runtime:{id:'test'},storage:{local:{get:()=>new Promise(()=>{})}}},assert})
 vm.runInContext(require('fs').readFileSync('extension/player.js','utf8')+`
 enabled=true;video={volume:.8,readyState:4,currentTime:2,playbackRate:1}
