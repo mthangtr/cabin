@@ -6,8 +6,11 @@ from vieneu import Vieneu
 tts = Vieneu(mode="v3turbo")
 voices = {"mai_anh": "Mai Anh", "ngoc_huyen": "Ngọc Huyền"}
 
+# VieNeu normalizes English words before applying these phoneme overrides.
+pronunciations = {'agent': 'ˈəɪ dʒˈənt', 'agents': 'ˈəɪ dʒˈənts'}
+
 def render(key, text, path):
-    audio = tts.infer(text, voice=voices[key], max_chars=140, temperature=0.65)
+    audio = tts.infer(text, voice=voices[key], max_chars=140, temperature=0.65, phoneme_dict=pronunciations)
     sf.write(path, audio, tts.sample_rate)
 
 if __name__ == "__main__":
