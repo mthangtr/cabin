@@ -11,6 +11,12 @@ tick()
 assert.equal(clip.currentTime,1.5)
 assert.equal(clip.playbackRate,1.5)
 assert.equal(video.volume,.08)
+// A small decoder delay must not cause a hard seek across spoken audio.
+clip.currentTime=1.25
+tick()
+assert.equal(clip.currentTime,1.25)
+assert(clip.playbackRate>1.5&&clip.playbackRate<=1.69)
+assert.equal(stats.peak,250)
 video.paused=true
 tick()
 assert.equal(video.volume,.8)
