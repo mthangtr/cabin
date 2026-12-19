@@ -1,6 +1,30 @@
 {
- "manifest_version":3,"name":"Cabin · Thuyết minh Việt","version":"0.4.2",
- "permissions":["storage"],"host_permissions":["http://127.0.0.1/*"],
- "background":{"service_worker":"worker.js"},
- "content_scripts":[{"matches":["https://www.youtube.com/*"],"js":["player.js"]}]
+  "manifest_version": 3,
+  "name": "Cabin · Thuyết minh Việt",
+  "version": "0.4.2",
+  "permissions": [
+    "storage"
+  ],
+  "host_permissions": [
+    "http://127.0.0.1/*"
+  ],
+  "background": {
+    "service_worker": "worker.js"
+  },
+  "content_scripts": [
+    {
+      "matches": [
+        "https://www.youtube.com/*"
+      ],
+      "js": [
+        "player.js"
+      ]
+    }
+  ],
+  "icons": {
+    "16": "icons/cabin-16.png",
+    "32": "icons/cabin-32.png",
+    "48": "icons/cabin-48.png",
+    "128": "icons/cabin-128.png"
+  }
 }

@@ -1,4 +1,8 @@
-# Cabin
+<p align="center">
+  <img src="extension/icons/cabin-512.png" width="112" height="112" alt="Logo Cabin">
+</p>
+
+<h1 align="center">Cabin</h1>
 
 **Nghe video YouTube tiếng Anh bằng tiếng Việt ngay trong trình phát.** Bấm **VI** bên cạnh nút phụ đề để bật thuyết minh. Bạn có thể tắt phụ đề trên màn hình, tua đến đoạn cần xem và chỉnh riêng âm lượng tiếng Việt với âm gốc.
 
