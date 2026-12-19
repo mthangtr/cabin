@@ -8,6 +8,7 @@ def terminology(source, text):
 
 def spoken(text):
     # Case-sensitive: "Ai" and "ai" are ordinary Vietnamese words.
+    text = re.sub(r"\bagents\.md\b", "agents chấm em đi", text, flags=re.I)
     text = re.sub(r"\buseEffect\b", "use effect", text)
     text = re.sub(r"\bAPI\b", "ây pi ai", text)
     return re.sub(r'\bA\.?I\b', 'ây ai', text)
