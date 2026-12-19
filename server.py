@@ -1,3 +1,4 @@
+from terms import spoken
 from audio_fit import fit
 import base64, hashlib, json, re, subprocess, tempfile, time
 from pathlib import Path
@@ -76,7 +77,7 @@ def speech(background: BackgroundTasks,vid:str,index:int,voice:Literal['mai_anh'
     if fitted.exists():
         return base64.b64encode(fitted.read_bytes()).decode()
     t=time.monotonic()
-    vi=translate(rows,index)
+    vi=spoken(translate(rows,index))
     with speech_lock:
         if not path.exists():
             with tempfile.TemporaryDirectory() as d:
