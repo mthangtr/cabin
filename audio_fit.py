@@ -13,7 +13,10 @@ def fit(raw: Path, seconds: float) -> bytes:
     while ratio > 2:
         filters.append('atempo=2')
         ratio /= 2
-    if ratio > 1:
+    # Ease rushed speech into the available space without stretching long silences.
+    if ratio < .94 and seconds-duration > .65:
+        ratio = max(.86, duration/(seconds-.40))
+    if ratio > 1 or ratio < .94:
         filters.append(f'atempo={ratio:.6f}')
     # Reverse for a fade anchored to the real last sample, including any
     # rounding from atempo. Never truncate the final syllable with -t.

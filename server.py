@@ -1,3 +1,4 @@
+from phrasing import phrases
 from terms import spoken
 from audio_fit import fit
 import base64, hashlib, json, re, subprocess, tempfile, time
@@ -37,7 +38,7 @@ def transcript(vid:str):
         raise HTTPException(400)
     path=cache/(vid+'.json')
     if path.exists():
-        return json.loads(path.read_text())
+        return phrases(json.loads(path.read_text()))
     try:
         rows=group(YouTubeTranscriptApi().fetch(vid,languages=['en','en-US','en-GB']))
     except Exception as e:
@@ -45,7 +46,7 @@ def transcript(vid:str):
         raise HTTPException(422,'Không lấy được transcript tiếng Anh')
     if rows:
         path.write_text(json.dumps(rows))
-    return rows
+    return phrases(rows)
 
 engine = None
 
@@ -72,7 +73,7 @@ def speech(background: BackgroundTasks,vid:str,index:int,voice:Literal['mai_anh'
         raise HTTPException(404)
     row=rows[index]
     path=cache/(hashlib.sha256(('v3'+voice+key(row)).encode()).hexdigest()+'.wav')
-    fitted=cache/('fit1-'+path.name)
+    fitted=cache/('fit2-'+path.name)
     background.add_task(warm,rows,index+1)
     if fitted.exists():
         return base64.b64encode(fitted.read_bytes()).decode()
