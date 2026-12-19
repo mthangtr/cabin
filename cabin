@@ -1,0 +1,72 @@
+#!/bin/zsh
+set -eu
+root=${0:A:h}
+label=local.cabin.server
+domain=gui/$(id -u)
+job=$domain/$label
+plist=$HOME/Library/LaunchAgents/$label.plist
+log=$HOME/Library/Logs/Cabin/server.log
+link=$HOME/.local/bin/cabin
+loaded() { launchctl print "$job" >/dev/null 2>&1 }
+stop_server() {
+  if loaded; then
+    launchctl bootout "$job"
+    for i in {1..120}; do
+      if ! loaded; then return 0; fi
+      sleep .25
+    done
+    echo 'Timed out stopping Cabin' >&2
+    return 1
+  fi
+}
+start_server() {
+  if ! loaded; then launchctl bootstrap "$domain" "$plist"; fi
+  for i in {1..60}; do
+    if loaded && curl -fs --max-time 1 http://127.0.0.1:8765/health; then echo; return; fi
+    sleep .25
+  done
+  tail -20 "$log" >&2
+  return 1
+}
+case ${1:-status} in
+  install)
+    cd "$root"
+    [[ -x .venv/bin/uvicorn && -x .voice/bin/python ]] || { echo 'Install Python environments first'; exit 1; }
+    if [[ -e $link || -L $link ]] && [[ ${link:A} != $root/cabin ]]; then echo "$link already exists"; exit 1; fi
+    if ! loaded && lsof -nP -iTCP:8765 -sTCP:LISTEN; then echo 'Stop the existing server first'; exit 1; fi
+    umask 077
+    mkdir -p "${plist:h}" "${log:h}" "${link:h}"
+    .venv/bin/python - "$label" "$plist" "$log" <<'PY'
+from pathlib import Path
+import plistlib, sys, os
+label, dest, log = sys.argv[1:]
+root = Path.cwd()
+idle = int(os.getenv('CABIN_IDLE_SECONDS', '900'))
+assert idle > 0
+provider = os.getenv('CABIN_TRANSLATOR','codex')
+assert provider in ('codex','claude')
+job = dict(Label=label, ProgramArguments=[str(root/'Cabin.command')],
+           ProcessType="Interactive", WorkingDirectory=str(root), KeepAlive=True, RunAtLoad=True,
+           EnvironmentVariables=dict(CABIN_IDLE_SECONDS=str(idle), CABIN_TRANSLATOR=provider,
+                                     PATH='/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin'),
+           StandardOutPath=log, StandardErrorPath=log)
+tmp = Path(dest+'.tmp')
+tmp.write_bytes(plistlib.dumps(job))
+tmp.replace(dest)
+PY
+    plutil -lint "$plist"
+    ln -sfn "$root/cabin" "$link"
+    stop_server
+    launchctl enable "$job"
+    start_server ;;
+  start) start_server ;;
+  stop) stop_server ;;
+  restart) stop_server; start_server ;;
+  status) loaded || { echo stopped; exit 1; }
+    launchctl print "$job" | grep -E '^[[:space:]](state|pid) ='
+    curl -fsS --max-time 3 http://127.0.0.1:8765/health; echo ;;
+  logs) tail -n 50 -f "$log" ;;
+  uninstall) stop_server; rm -f "$plist"
+    if [[ -L $link && ${link:A} == $root/cabin ]]; then rm "$link"; fi ;;
+  *) echo 'cabin install|start|stop|restart|status|logs|uninstall'; exit 2 ;;
+esac

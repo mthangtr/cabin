@@ -15,27 +15,39 @@ Cabin gồm một tiện ích Chrome và một dịch vụ Python chạy trên m
 
 Bạn cần Google Chrome, Git, [uv](https://docs.astral.sh/uv/), [FFmpeg](https://ffmpeg.org/) và một trong hai CLI đã đăng nhập. Mặc định Cabin gọi [Codex CLI](https://github.com/openai/codex). Nếu dùng [Claude Code](https://code.claude.com/), chọn lệnh tương ứng ở bước 2.
 
-### 1. Tải mã nguồn và chuẩn bị giọng đọc
+### 1. Tải mã nguồn
 
 Nếu dùng Homebrew, bạn có thể cài các công cụ hệ thống bằng `brew install git uv ffmpeg`.
 
 ```bash
 git clone https://github.com/mthangtr/cabin.git
 cd cabin
-
-uv venv .venv --python 3.12
-uv pip install --python .venv/bin/python -r requirements.txt
-
-uv venv .voice --python 3.12
-uv pip install --python .voice/bin/python vieneu==3.8.7 tokenizers==0.22.2
-HF_HUB_DISABLE_XET=1 .voice/bin/python voice.py --demo
 ```
 
-Lệnh cuối tải model [VieNeu-TTS](https://github.com/pnnbao97/VieNeu-TTS) rồi đọc [đoạn mẫu](sample.txt). Mở `ngoc_huyen.wav` và `mai_anh.wav` để nghe thử. Bạn chỉ cần chuẩn bị model một lần trên mỗi máy.
+### 2. Cài dịch vụ chạy nền
 
-### 2. Khởi động dịch vụ
+Nếu đang chạy `Cabin.command`, hãy dừng bằng `Ctrl+C` trước. Chọn một lệnh theo CLI đã đăng nhập.
 
-Chọn **một** trong hai lệnh sau từ thư mục `cabin`.
+| Dịch phụ đề bằng | Lệnh cài đặt |
+| --- | --- |
+| Codex CLI | `./install.sh` |
+| Claude Code | `CABIN_TRANSLATOR=claude ./install.sh` |
+
+Trình cài đặt tạo hai môi trường Python 3.12, cài thư viện, tải [VieNeu-TTS](https://github.com/pnnbao97/VieNeu-TTS) và tạo thử một câu bằng giọng Ngọc Huyền. Lần đầu cần mạng để tải model. Khi thấy `"ready":true`, bạn có thể đóng Terminal và chuyển sang bước 3. Cabin tự khởi động mỗi lần bạn đăng nhập. Nếu chuyển thư mục dự án, hãy chạy lại trình cài đặt.
+
+VieNeu tự thoát sau 15 phút kể từ lần tổng hợp giọng gần nhất. Server vẫn phục vụ âm thanh đã lưu. Câu mới đầu tiên sau đó có thể chậm hơn vì cần nạp lại model.
+
+| Lệnh | Tác dụng |
+| --- | --- |
+| `cabin status` | Kiểm tra server, thời gian chờ và tiến trình giọng đọc |
+| `cabin logs` | Theo dõi nhật ký trong `~/Library/Logs/Cabin/server.log` |
+| `cabin stop` | Dừng đến khi bạn khởi động lại dịch vụ hoặc đăng nhập lại |
+| `cabin start` / `cabin restart` | Bật hoặc khởi động lại dịch vụ |
+| `cabin uninstall` | Gỡ dịch vụ và lệnh quản lý, giữ model và cache |
+
+Nếu `~/.local/bin` chưa có trong `PATH`, dùng `./cabin` trong thư mục dự án.
+
+**Chạy thủ công** khi chưa cài dịch vụ nền hoặc đã chạy `cabin stop`. Chọn một trong hai lệnh sau.
 
 | Dịch phụ đề bằng | Lệnh khởi động |
 | --- | --- |
@@ -83,14 +95,14 @@ Transcript, bản dịch và audio nằm trong `cache/`. Bản dịch được l
 | Không thấy **VI** | Mở video trên `www.youtube.com/watch`, di chuột vào trình phát và tải lại trang. Kiểm tra Cabin đang bật trong Chrome. |
 | Hiện **Hãy mở Cabin.command** | Kiểm tra Terminal và cổng `8765`. Chỉ chạy một dịch vụ Cabin trên máy. |
 | Không lấy được phụ đề Anh | Kiểm tra danh sách phụ đề trên YouTube. YouTube đôi khi giới hạn truy cập transcript. |
-| Không có giọng Việt | Chạy lại lệnh `voice.py --demo`, thử CLI đã chọn trong Terminal và kiểm tra trạng thái đăng nhập. |
+| Không có giọng Việt | Chạy lại lệnh `.voice/bin/python voice.py --demo`, thử CLI đã chọn trong Terminal và kiểm tra trạng thái đăng nhập. |
 
 ## Phát triển
 
 Chạy các kiểm thử từ thư mục dự án. Phần kiểm thử trình phát cần Node.js.
 
 ```bash
-.venv/bin/python -m unittest test_audio_fit test_language
+.venv/bin/python -m unittest discover
 node test-player.cjs
 ```
 

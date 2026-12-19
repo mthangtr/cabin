@@ -3,7 +3,7 @@ from pathlib import Path
 import soundfile as sf
 from vieneu import Vieneu
 
-tts = Vieneu(mode="v3turbo")
+tts = Vieneu(mode="v3turbo", threads=2)
 voices = {"mai_anh": "Mai Anh", "ngoc_huyen": "Ngọc Huyền"}
 
 # VieNeu normalizes English words before applying these phoneme overrides.
