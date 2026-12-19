@@ -133,6 +133,25 @@ async function prepare(i){
     else if(token===epoch)failed.add(i)
   }finally{if(token===epoch)pending.delete(i)}
 }
+// A cue ending is not evidence that the speaker stopped. Release the
+// original track only inside a long break, with smooth ramps on both sides.
+function mixOriginal(t,previousEnd,nextStart){
+  if(video.paused&&!held){silence();return}
+  const gap=nextStart-previousEnd
+  const release=gap<=4?0:Math.min(1,Math.max(0,Math.min(
+    (t-previousEnd-.8)/1.2,(nextStart-t-.45)/.75
+  )))
+  if(release===1){
+    if(base!==null)video.volume=base
+    base=null
+    return
+  }
+  if(base===null)base=video.volume
+  const floor=original.value/100
+  const smooth=release*release*(3-2*release)
+  const target=base*original.value/100+base*(1-floor)*smooth
+  if(Math.abs(video.volume-target)>.0001)video.volume=Math.min(1,target)
+}
 function tick(){
   if(!enabled)return
   if(!chrome.runtime.id){toggle(false);return}
@@ -140,7 +159,13 @@ function tick(){
   if(!rows.length){hold();status('Đang lấy phụ đề…');return}
   const t=video.currentTime
   const i=rows.findIndex(r=>r.end>t)
-  if(i<0){silence();resume();return}
+  if(i<0){
+    current?.pause()
+    current=null
+    mixOriginal(t,rows.at(-1).end,Infinity)
+    resume()
+    return
+  }
   focusIndex=i
   // Keep recent audio for replay. A seek can jump ahead of a pending prefetch.
   if(clips.size>30){
@@ -162,15 +187,7 @@ function tick(){
     current.pause()
     current=null
   }
-  if(!near||video.paused&&!held){silence()}
-  else{
-    if(base===null)base=video.volume
-    // Keep the original track quiet across the gap before speech and after a short dub.
-    const lead=t<r.start+.18
-    const tail=a?.ended&&t-r.start>=a.duration-.3
-    const target=lead||tail?0:base*original.value/100
-    if(Math.abs(video.volume-target)>.001)video.volume=target
-  }
+  mixOriginal(t,rows[i-1]?.end??-Infinity,r.start)
   if(!video.seeking)resume()
   status(ready?'Tiếng Việt · '+(speaker.selectedOptions?.[0]?.textContent||''):'Đang dịch…')
   if(!ready||video.paused||video.seeking||video.readyState<3||t<r.start){
