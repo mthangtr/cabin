@@ -1,5 +1,5 @@
 from phrasing import phrases
-from terms import spoken
+from terms import spoken, strip_speaker_marks
 from audio_fit import fit
 import base64, hashlib, json, re, subprocess, tempfile, time
 from pathlib import Path
@@ -130,10 +130,13 @@ def speech(background: BackgroundTasks,vid:str,index:int,voice:Literal['mai_anh'
     if not 0<=index<len(rows):
         raise HTTPException(404)
     row=rows[index]
-    vi=spoken(translate(rows,index))
+    translation=translate(rows,index)
+    vi=spoken(translation)
     version='v5' if re.search(r'\bagents?\b',vi,re.I) else 'v4'
     if 'useeffect' in vi or 'Đun' in vi:
         version='v6'
+    if translation != strip_speaker_marks(translation):
+        version += "-speaker1"
     path=cache/(hashlib.sha256((version+voice+key(row)).encode()).hexdigest()+'.wav')
     fitted=cache/('fit4-'+path.name)
     background.add_task(warm,rows,index+1)

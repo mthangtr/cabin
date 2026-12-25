@@ -3,6 +3,11 @@ from terms import terminology, spoken
 from phrasing import phrases
 
 class LanguageTests(unittest.TestCase):
+    def test_speaker_marks(self):
+        self.assertEqual(spoken('>> Anh có gọi cho ai không? >> Có.'), 'Anh có gọi cho ai không? Có.')
+        self.assertEqual(spoken('&gt;&gt;AI? >>>Có.'), 'ây ai? Có.')
+        self.assertEqual(spoken('5 > 3, lớn hơn bình thường'), '5 > 3, lớn hơn bình thường')
+
     def test_glossary(self):
         self.assertEqual(terminology('AI agents', 'các tác tử AI'), 'các agent AI')
         self.assertEqual(terminology('risk factors','tác nhân gây bệnh'),'tác nhân gây bệnh')
